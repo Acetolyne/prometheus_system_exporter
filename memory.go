@@ -14,12 +14,8 @@ import (
 )
 
 type memory struct {
-	total     string
-	used      string
-	free      string
-	shared    string
-	cache     string
-	available string
+	total string
+	used  string
 }
 
 func ExportMemory() {
@@ -49,17 +45,30 @@ func ExportMemory() {
 			for _, d := range dfout {
 				if strings.HasPrefix(d, "Mem:") {
 					curdev := strings.Fields(d)
+					// free columns: Mem: total used free shared buff/cache available
+					if len(curdev) < 3 {
+						log.Println("Unexpected free output line, skipping:", d)
+						continue
+					}
 					mem := memory{
-						curdev[1], //total memory
-						curdev[2], //used memory
-						curdev[3], //free memory
-						curdev[4], //shared memory
-						curdev[5], //buffer/cache
-						curdev[6], //available memory
+						total: curdev[1],
+						used:  curdev[2],
 					}
 
-					used, _ := strconv.ParseFloat(mem.used, 64)
-					total, _ := strconv.ParseFloat(mem.total, 64)
+					used, err := strconv.ParseFloat(mem.used, 64)
+					if err != nil {
+						log.Println("Error converting used memory to float", err)
+						continue
+					}
+					total, err := strconv.ParseFloat(mem.total, 64)
+					if err != nil {
+						log.Println("Error converting total memory to float", err)
+						continue
+					}
+					if total <= 0 {
+						log.Println("Total memory reported as", mem.total, "- skipping update")
+						continue
+					}
 					large_percent := used / total * 10000
 					//fmt.Println(large_percent)
 					small_percent := int(math.Round(large_percent))

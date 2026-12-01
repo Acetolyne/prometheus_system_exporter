@@ -88,10 +88,10 @@ func ensureDefaultConfig() {
 	}
 }
 
-//@todo show example of adding application as a service for Linux and Windows
-//@todo make matching exporter files for windows
-//@todo make update argument that will automatically update the agent from master git branch
-//@todo auto build binaries with github webhooks
+// @todo show example of adding application as a service for Linux and Windows
+// @todo make matching exporter files for windows
+// @todo make update argument that will automatically update the agent from master git branch
+// @todo auto build binaries with github webhooks
 func main() {
 
 	//Get the settings from config file

@@ -13,12 +13,7 @@ import (
 )
 
 type harddrive struct {
-	device     string
-	size       string
-	used       string
-	available  string
-	percentage string
-	mountpoint string
+	device string
 }
 
 func ExportDisks() {
@@ -39,13 +34,12 @@ func ExportDisks() {
 			for _, pre := range prefixes {
 				if strings.HasPrefix(d, strings.TrimSpace(pre)) {
 					curdev := strings.Fields(d)
+					if len(curdev) < 6 {
+						log.Println("Unexpected df output line, skipping:", d)
+						continue
+					}
 					hd := harddrive{
-						curdev[0],                               //device ex /dev/sda1
-						curdev[1],                               //size ex 20G or 2000MB
-						curdev[2],                               //used size ex 13G or 4000MB
-						curdev[3],                               //available size ex 13G or 4000MB
-						strings.Replace(curdev[4], "%", "", -1), //percentage used but we strip the percent sign 20% > 20
-						curdev[5],                               //mount point ex /boot/efi
+						device: curdev[0], //device ex /dev/sda1
 					}
 
 					tempcollector := prometheus.NewGauge(prometheus.GaugeOpts{
@@ -59,28 +53,9 @@ func ExportDisks() {
 						log.Println("RegistrationError", err)
 					}
 					//Start go routine to keep sending stats for each device sending in current tempcollector object and hd.device
-					go func(collector prometheus.Collector, dev string) {
+					go func(gauge prometheus.Gauge, dev string) {
 						for {
-							out, err := exec.Command("df", "-h", dev).Output()
-							if err != nil {
-								log.Println(err)
-							}
-							dfout := strings.Split(string(out[:]), "\n")
-							cur := dfout[1]
-							curdev = strings.Fields(cur)
-							hd := harddrive{
-								curdev[0],                               //device ex /dev/sda1
-								curdev[1],                               //size ex 20G or 2000MB
-								curdev[2],                               //used size ex 13G or 4000MB
-								curdev[3],                               //available size ex 13G or 4000MB
-								strings.Replace(curdev[4], "%", "", -1), //percentage used but we strip the percent sign 20% > 20
-								curdev[5],                               //mount point ex /boot/efi
-							}
-							percent, _ := strconv.ParseFloat(hd.percentage, 32)
-							// if err != nil {
-							// 	fmt.Println("Error converting disk used percentage to float", err)
-							// }
-							tempcollector.Set(percent)
+							updateDiskGauge(gauge, dev)
 							time.Sleep(time.Duration(Delay) * time.Second)
 						}
 					}(tempcollector, hd.device)
@@ -89,4 +64,30 @@ func ExportDisks() {
 			}
 		}
 	}
+}
+
+// updateDiskGauge runs df for a single device and sets the gauge to its used percentage.
+// Errors and malformed output are logged and the gauge is left unchanged.
+func updateDiskGauge(gauge prometheus.Gauge, dev string) {
+	out, err := exec.Command("df", "-h", dev).Output()
+	if err != nil {
+		log.Println("df failed for", dev, err)
+		return
+	}
+	dfout := strings.Split(string(out[:]), "\n")
+	if len(dfout) < 2 {
+		log.Println("Unexpected df output for", dev)
+		return
+	}
+	curdev := strings.Fields(dfout[1])
+	if len(curdev) < 6 {
+		log.Println("Unexpected df output for", dev, ":", dfout[1])
+		return
+	}
+	percent, err := strconv.ParseFloat(strings.ReplaceAll(curdev[4], "%", ""), 64)
+	if err != nil {
+		log.Println("Error converting disk used percentage to float for", dev, err)
+		return
+	}
+	gauge.Set(percent)
 }
