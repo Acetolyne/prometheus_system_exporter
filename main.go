@@ -32,9 +32,11 @@ memory_percentage = true
 cpu_percentage = true
 cpu_temperature = true
 temp_in_fahrenheit = false
+mdadm_raid_status = false
 
 [drives]
 allowed_prefixes = /dev/sda,/dev/vda
+md_devices = /dev/md0
 `
 
 var Cfg *ini.File
@@ -98,6 +100,7 @@ func main() {
 	//fmt.Println("App Mode:", cfg.Section("").Key("app_mode").String())
 	log.Println("Allowed Drive Prefixes", Cfg.Section("drives").Key("allowed_prefixes").String())
 	go ExportDisks()
+	go ExportMdadm()
 	go ExportMemory()
 	go ExportCPU()
 	go ExportCPUTemp()
